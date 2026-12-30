@@ -1,6 +1,7 @@
 #include "runtime.hpp"
 #include "m8_output.hpp"
 #include "navigation.hpp"
+#include "nmea_watch.hpp"
 #include "warhog/gnss.hpp"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
@@ -12,6 +13,8 @@ namespace warhog::recon {
 namespace {
 SemaphoreHandle_t gpsMutex;
 GnssParser gps;
+NmeaWatch nmeaWatch; // Guarded by gpsMutex. Fed on UART only.
+bool nmeaWatched = false;
 TrustedClock trustedClock;
 const char *fusionText(FusionMode mode) {
     switch (mode) {
@@ -49,6 +52,7 @@ void populate(ui::Model &snapshot) {
     snapshot.satellites = fixNow >= pos.receivedMs && fixNow - pos.receivedMs <= kPositionMaxAgeMs
                               ? pos.satellites
                               : 0;
+    if (nmeaWatched) nmeaWatch.describe(snapshot.gpsWait, sizeof(snapshot.gpsWait), fixNow);
     snapshot.fixSource = snapshot.gpsFresh ? pos.source : ui::FixSource::None;
     snapshot.receiverFix = gps.navPvtSource(fixNow);
     snapshot.fusion = gps.fusionStatus(fixNow);
@@ -93,6 +97,10 @@ void Runtime::startGps(const Config &config) {
     const bool lc76g = warhog_board_gps_is_lc76g();
     gpsDdc = config.ddc || lc76g;
     gpsBaud = config.gpsBaud;
+    {
+        Lock l(gpsMutex);
+        nmeaWatched = !gpsDdc;
+    }
     ESP_LOGI(Tag, "GPS configured: %s", lc76g ? "LC76G over I2C" : gpsDdc ? "I2C/DDC at 0x42" : "UART");
     const esp_err_t gpsInit =
         gpsDdc ? warhog_board_gps_ddc_init(0x42) : warhog_board_gps_uart_init(config.gpsBaud);
@@ -188,8 +196,14 @@ void Runtime::gpsTask() {
             ++readErrors;
             {
                 Lock l(gpsMutex);
-                gps.resetStream();
-                lastUtc = UINT64_MAX;
+                if (n == WARHOG_GPS_STREAM_LOST && !gpsDdc) {
+                    // Only the sentence in progress is damaged. Ending it here makes
+                    // its checksum fail; the last good fix ages out on its own.
+                    gps.feed('\n', nowMs());
+                } else {
+                    gps.resetStream();
+                    lastUtc = UINT64_MAX;
+                }
             }
             if (n == WARHOG_GPS_READ_ERROR) {
                 transportReady = false;
@@ -209,8 +223,11 @@ void Runtime::gpsTask() {
                 lastUtc = UINT64_MAX;
             }
             lastDataMs = now;
-            for (int i = 0; i < n; ++i)
+            for (int i = 0; i < n; ++i) {
                 gps.feed(bytes[i], now);
+                if (!gpsDdc)
+                    nmeaWatch.feed(bytes[i], now);
+            }
             if (gps.utc() > 0 && (gps.utcReceivedMs() != lastUtc || gps.utc() != lastUtcValue ||
                                   gps.utcFractionMs() != lastUtcFraction)) {
                 lastUtc = gps.utcReceivedMs();
@@ -226,7 +243,9 @@ void Runtime::gpsTask() {
         }
         // The GPS task owns the parser. Keep transport writes outside gpsMutex
         // so a busy shared DDC bus cannot stall display or survey snapshots.
-        if (!warhog_board_gps_is_lc76g() && !output.update(gps, nowMs()))
+        // UART receivers are taken as plain NMEA (ATGM336H and similar) and are never
+        // sent u-blox commands.
+        if (gpsDdc && !warhog_board_gps_is_lc76g() && !output.update(gps, nowMs()))
             ESP_LOGW(Tag, "GPS message configuration write failed; continuing to receive");
         if (n < 0 || (gpsDdc && n < WARHOG_GPS_DDC_CHUNK))
             vTaskDelay(pdMS_TO_TICKS(20));

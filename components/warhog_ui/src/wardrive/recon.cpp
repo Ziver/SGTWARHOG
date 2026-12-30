@@ -70,7 +70,7 @@ void gpsCard(Canvas& c, const Model& m) {
     c.text(14, 165, "GPS FIX", p.secondary);
     if (m.gpsLink == GpsLink::Ready) c.text(14, 189, fusionLabel(m.fusion), p.secondary);
     if (m.gpsLink != GpsLink::Ready || (!m.gpsFresh && m.receiverFix == FixSource::None)) {
-        c.text(14, 176, gpsLinkLabel(m.gpsLink));
+        c.text(14, 176, m.gpsLink == GpsLink::Ready ? m.gpsWait : gpsLinkLabel(m.gpsLink));
         return;
     }
 

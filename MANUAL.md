@@ -88,8 +88,10 @@ The board has **two** small four-pin sockets that look alike and are not alike. 
 | --- | --- |
 | GND | GND |
 | GPIO12 / RX | TX |
-| GPIO11 / TX | RX (so the pig can ask for NAV-PVT and fusion status) |
+| GPIO11 / TX | leave unconnected (nothing is sent to a UART receiver) |
 | 3V3 | 3.3 V supply input, after checking the breakout's schematic |
+
+Over UART the receiver is read as plain NMEA, so an ATGM336H works with the same wiring. A NEO-M8U gives no NAV-PVT or fusion status this way; use I2C for those.
 
 The receiver's factory UART speed is 9600 8N1. Don't feed 5 V to anything here. The C5 is a 3.3 V chip with a 3.3 V attitude.
 

@@ -821,9 +821,9 @@ static bool gps_uart_stream_lost(void)
     uart_event_t event;
     for (unsigned i = 0; i < GPS_UART_EVENT_COUNT; ++i) {
         if (xQueueReceive(gps_uart_events, &event, 0) != pdTRUE) break;
-        if (event.type == UART_FIFO_OVF || event.type == UART_BUFFER_FULL ||
-            event.type == UART_FRAME_ERR || event.type == UART_PARITY_ERR ||
-            event.type == UART_BREAK) lost = true;
+        /* A framing error or break damages one sentence, which its checksum rejects.
+         * Only an overflow loses an unknown amount of the stream. */
+        if (event.type == UART_FIFO_OVF || event.type == UART_BUFFER_FULL) lost = true;
     }
     return lost;
 }
