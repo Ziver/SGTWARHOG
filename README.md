@@ -76,7 +76,15 @@ git clone --depth 1 --branch v5.5.5 --recursive --shallow-submodules https://git
 & .\tools\build.ps1 -Flash -Port COM5   # your port, not mine. Check Device Manager.
 ```
 
-   Got the 3.5? Add `-Board ws35` to both `build.ps1` lines. The two firmwares don't swap.
+   On Linux or macOS, no PowerShell needed:
+
+```sh
+tools/setup.sh                               # once: ESP-IDF and its toolchain
+tools/build.sh
+tools/build.sh --flash --port /dev/ttyACM0   # your port, not mine. ls /dev/ttyACM* finds it.
+```
+
+   Got the 3.5? Add `-Board ws35` to both `build.ps1` lines, or `--board ws35` to both `build.sh` lines. The two firmwares don't swap.
 
 4. **Power on.** The survey starts by itself. No start ceremony, no daily limit, no level gate.
 5. **Outside Poland?** Copy [`config/warhog.example.json`](config/warhog.example.json) to the SD card as `warhog.json` and set your `country` before you drive anywhere. The pig defaults to Polish radio law, which is lovely but probably not yours.

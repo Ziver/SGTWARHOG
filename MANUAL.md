@@ -183,19 +183,45 @@ That builds all three images (Recon, Spectrum, FPV Video) and a `merged-binary.b
 
 The script refuses to flash without an explicit port, because guessing ports is how people flash their 3D printer with a pig.
 
-### From source (Linux, macOS, an already-installed IDF)
+### From source (Linux, macOS)
 
-Activate ESP-IDF **v5.5.5** for target `esp32c5` and run `idf.py build` from the repository root. The Spectrum image pins this exact IDF version on purpose. It talks to radio internals that change between releases, and it would rather refuse to build than lie to you.
+Clone this repository with Git, then from its folder:
+
+```sh
+tools/setup.sh   # once: ESP-IDF v5.5.5 and its toolchain
+tools/build.sh
+```
+
+Setup takes about 3.5 GB: the IDF goes into `.tools/`, its toolchain into `~/.espressif`. `setup.sh` starts by checking for the tools it needs and names the packages for your system if any are missing. `build.sh` builds the same three images and `build/merged-binary.bin` as the Windows script. No PowerShell was harmed.
+
+Find the board's port by listing it with the board unplugged, then plugged in. The new one is yours: usually `/dev/ttyACM0` on Linux and `/dev/cu.usbmodem…` on macOS.
+
+```sh
+ls /dev/ttyACM* /dev/cu.usbmodem* 2>/dev/null
+tools/build.sh --flash --port /dev/ttyACM0
+```
+
+If Linux says you have no permission to use the port, join the group that owns it, then log out and in again. It's `dialout` on Debian, Ubuntu and Fedora, and `uucp` on Arch:
+
+```sh
+sudo usermod -aG dialout "$USER"
+```
+
+`tools/build.sh --help` lists the rest. To pack a committed, clean build into a release zip under `output/`, run `tools/package.sh`.
+
+**Already have ESP-IDF v5.5.5?** Skip `setup.sh`. `build.sh` uses `$IDF_PATH`, or the folder you give it with `--idf-path`. Plain `idf.py build` from the repository root works too, in a shell where the IDF is active for `esp32c5`.
+
+The Spectrum image pins this exact IDF version on purpose. It talks to radio internals that change between releases, and it would rather refuse to build than lie to you.
 
 ### For the 3.5-inch board
 
-On Windows, add `-Board ws35` to either `build.ps1` line. Anywhere else, name the board and give it its own build folder:
+On Windows, add `-Board ws35` to either `build.ps1` line. On Linux and macOS, add `--board ws35` to either `build.sh` line. With plain `idf.py`, name the board and give it its own build folder:
 
 ```sh
 idf.py -B build/ws35 -DSDKCONFIG=build/ws35/sdkconfig -DWARHOG_BOARD=ws35 build
 ```
 
-Name no board and you get the 2.8. A build folder belongs to the board it was made for. `build.ps1` has just the one, so delete `build` and `sdkconfig` before you switch. Forget, and the build stops and says so, which beats finding out from a dark screen.
+Name no board and you get the 2.8. A build folder belongs to the board it was made for. The build scripts have just the one, so delete `build` and `sdkconfig` before you switch. Forget, and the build stops and says so, which beats finding out from a dark screen.
 
 ### From a release package
 
