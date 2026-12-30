@@ -64,6 +64,7 @@ struct Model {
     bool careRecoveryPending = false;
     bool careCheckpointFailed = false;
     GpsLink gpsLink = GpsLink::Starting;
+    char gpsWait[24] = "WAITING FOR FIX"; // Shown while the link is ready without a fix.
     FixSource fixSource = FixSource::None;
     FixSource receiverFix = FixSource::None;
     FusionStatus fusion{};

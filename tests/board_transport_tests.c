@@ -283,7 +283,7 @@ static void uart_contracts(void) {
     assert(warhog_board_gps_uart_read(data, sizeof(data), 3000) == 4);
     assert(fake_event_count == 0 && fake_uart_timeout == 1000 && data[0] == '$');
 
-    const int errors[] = {UART_FIFO_OVF, UART_BUFFER_FULL, UART_FRAME_ERR, UART_PARITY_ERR, UART_BREAK};
+    const int errors[] = {UART_FIFO_OVF, UART_BUFFER_FULL};
     for (unsigned i = 0; i < sizeof(errors) / sizeof(*errors); ++i) {
         const unsigned reads = fake_uart_read_count, flushes = fake_uart_flush_count;
         fake_push_event(UART_DATA); fake_push_event(errors[i]);
@@ -294,10 +294,18 @@ static void uart_contracts(void) {
         fake_uart_during_read_event = errors[i];
         assert(warhog_board_gps_uart_read(data, sizeof(data), 30) == WARHOG_GPS_STREAM_LOST);
     }
+    /* Line errors keep the bytes: the sentence checksum decides. */
+    const int glitches[] = {UART_FRAME_ERR, UART_PARITY_ERR, UART_BREAK};
+    for (unsigned i = 0; i < sizeof(glitches) / sizeof(*glitches); ++i) {
+        const unsigned flushes = fake_uart_flush_count;
+        fake_push_event(glitches[i]);
+        assert(warhog_board_gps_uart_read(data, sizeof(data), 30) == 4);
+        assert(fake_uart_flush_count == flushes && fake_event_count == 0 && uart_ready);
+    }
     for (int i = 0; i < GPS_UART_EVENT_COUNT; ++i) fake_push_event(UART_DATA);
     assert(warhog_board_gps_uart_read(data, sizeof(data), 30) == WARHOG_GPS_STREAM_LOST);
     assert(fake_event_count == 0);
-    fake_push_event(UART_FIFO_OVF); fake_uart_during_flush_event = UART_FRAME_ERR;
+    fake_push_event(UART_FIFO_OVF); fake_uart_during_flush_event = UART_BUFFER_FULL;
     assert(warhog_board_gps_uart_read(data, sizeof(data), 30) == WARHOG_GPS_STREAM_LOST);
     assert(fake_event_count == 1); /* new error after RX resumes must survive */
     assert(warhog_board_gps_uart_read(data, sizeof(data), 30) == WARHOG_GPS_STREAM_LOST);

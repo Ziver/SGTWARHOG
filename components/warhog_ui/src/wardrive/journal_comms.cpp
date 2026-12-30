@@ -97,7 +97,7 @@ void comms(Canvas& c, const Model& m) {
              WifiIcon,m.wifiConnected,syncSsid);
     commsRow(c,84,"WIGLE",m.wigleConfigured ? "KEY SAVED" : "NO API KEY",KeyIcon,m.wigleConfigured);
     char fix[24];
-    const char* gps = gpsLinkLabel(m.gpsLink);
+    const char* gps = m.gpsLink == GpsLink::Ready ? m.gpsWait : gpsLinkLabel(m.gpsLink);
     const bool hasFix = m.gpsLink == GpsLink::Ready && (m.gpsFresh || m.receiverFix != FixSource::None);
     if (hasFix) {
         if (m.gpsFresh) std::snprintf(fix,sizeof(fix),"%s / %u SAT",fixLabel(m),unsigned(m.satellites));

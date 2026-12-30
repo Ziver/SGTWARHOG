@@ -58,6 +58,7 @@ You are reading him. He has noticed. He is pretending not to be moved.
 | 1 | **Waveshare ESP32-C5-Touch-LCD-2.8** | ESP32-C5 with 8 MB PSRAM and 32 MB flash, 2.4/5 GHz Wi-Fi 6, 240×320 IPS touch, microSD, IMU, RTC, charger. Comes with or without a battery: get the one with. | [product](https://www.waveshare.com/esp32-c5-touch-lcd-2.8.htm) · [docs](https://docs.waveshare.com/ESP32-C5-Touch-LCD-2.8) |
 | *or* | **Waveshare ESP32-C5-Touch-LCD-3.5** | The bigger one. Different GPS, same pig. Items 2 to 5 are for the 2.8: see [the 3.5-inch board](#the-35-inch-board). | [product](https://www.waveshare.com/esp32-c5-touch-lcd-3.5.htm) · [docs](https://docs.waveshare.com/ESP32-C5-Touch-LCD-3.5) |
 | 2 | **SparkFun GPS Dead Reckoning Breakout, NEO-M8U** (GPS-16329) | GNSS plus an IMU that keeps guessing your position through tunnels. That's "untethered dead reckoning", or as your uncle calls it, "driving". | [product](https://www.sparkfun.com/products/16329) · [hookup guide](https://learn.sparkfun.com/tutorials/sparkfun-gps-dead-reckoning-neo-m8u-hookup-guide) |
+| *or* | **ATGM336H** GPS module with antenna | The cheap one. Wired to the UART socket, and it replaces items 2 to 5. No motion sensors, so no tunnels. Read [Wiring a UART GPS](#wiring-a-uart-gps). | the usual places |
 | 3 | **GNSS antenna** with SMA plug | The breakout has a U.FL socket and no antenna. Without one, it's a very confident paperweight. | [SparkFun GPS-00177](https://www.sparkfun.com/products/177) |
 | 4 | **U.FL to SMA pigtail** | Joins 2 and 3. Mate U.FL straight down, gently. U.FL is rated for a heroic thirty or so matings. Don't use them all on day one. | [SparkFun WRL-09145](https://www.sparkfun.com/products/9145) |
 | 5 | **Qwiic cable, 100 mm** | GPS to the board's I²C socket. | [SparkFun PRT-17259](https://www.sparkfun.com/products/17259) |
@@ -82,18 +83,58 @@ The board has **two** small four-pin sockets that look alike and are not alike. 
 
 > **WARNING.** A cable that fits is not a cable that's right. Read the signal labels on **both** boards before you apply power. Colours on a cable are a mood, not a contract.
 
-**UART (if you insist).** Use the board's **UART** socket and add `"gps_transport": "uart"` to `warhog.json`.
+**UART (cheaper receivers).** For a receiver that sends plain NMEA over serial, such as the **ATGM336H**. Skip to [Wiring a UART GPS](#wiring-a-uart-gps).
 
-| Board UART socket | NEO-M8U |
-| --- | --- |
-| GND | GND |
-| GPIO12 / RX | TX |
-| GPIO11 / TX | RX (so the pig can ask for NAV-PVT and fusion status) |
-| 3V3 | 3.3 V supply input, after checking the breakout's schematic |
-
-The receiver's factory UART speed is 9600 8N1. Don't feed 5 V to anything here. The C5 is a 3.3 V chip with a 3.3 V attitude.
+Don't feed 5 V to anything here. The C5 is a 3.3 V chip with a 3.3 V attitude.
 
 **Not supported:** USB GPS dongles. The C5's USB-C port does power, flashing and the console, and cannot host a USB device. It is a port of strong boundaries.
+
+### Wiring a UART GPS
+
+For the 2.8 only: on the 3.5 the UART pins [don't reach the chip](#the-35-inch-board). The **ATGM336H** is the receiver tried here. Others that send `GGA` and `RMC` sentences at a [supported speed](#the-configuration-file-optional-but-do-the-country-bit) should work the same way.
+
+What you give up compared with the M8U: there are no motion sensors, so no `FUSED`, no `DR` and no guessing through [The Tunnel](#scenario-7-the-tunnel). What you get back: most of the money.
+
+**1. Power everything off.** USB out, battery unplugged.
+
+**2. Connect three wires** to the board's **UART** socket. Not the I²C one. That's the lawyer.
+
+| Board UART socket | GPS | |
+| --- | --- | --- |
+| 3V3 | VCC | 3.3 V, never 5 V. Check that your breakout accepts it. |
+| GND | GND | |
+| RX (GPIO12) | TX | The only data wire. The GPS talks, the board listens. |
+| TX (GPIO11) | leave unconnected | The firmware sends nothing to a UART receiver. |
+
+`TX` goes to `RX`. Go by the printed labels at **both** ends: ready-made four-pin cables often run straight through, and the pin order on your GPS may differ. Swapping TX and RX gets you silence. Swapping 3V3 and GND can get you a new GPS. If the GPS came with loose header pins, solder them. Resting in the holes is not a connection.
+
+**3. Connect the antenna** and point it at the sky. A square ceramic one goes bare side up. Keep it a few centimetres from the board, and not under the screen or the battery.
+
+**4. Tell the firmware.** Put these in `warhog.json` in the root of the SD card, next to your `country`:
+
+```json
+{
+  "country": "PL",
+  "gps_transport": "uart",
+  "gps_baud": 9600
+}
+```
+
+The ATGM336H normally talks at 9600. The file is only read at boot, so restart after editing it.
+
+**5. Go outside and open COMMS.** The first fix usually takes a minute or so under open sky. Allow fifteen. Indoors it may never come.
+
+| COMMS reads | Means | Do |
+| --- | --- | --- |
+| `NMEA / 8 SAT` | It has a fix. | Drive. |
+| `NO FIX / 5 SEEN` | Wiring and speed are right. The number is what the receiver lists in view, not what it can use. | Open sky, patience, antenna. |
+| `NO GPS DATA` | Nothing has arrived for five seconds. | Is GPS TX on board RX? Right socket? Pins soldered? |
+| `GPS UNREADABLE` | Something arrives, but it isn't valid NMEA. | Try another `gps_baud`, then check GND and loose wires. |
+| `RETRYING LINK` | The firmware is still looking for an I²C receiver. | Check that `warhog.json` is in the root of the card and says `uart`. |
+
+`FUSION UNKNOWN` on RECON is normal with these receivers. Many modules have a light that blinks once a second after they get a fix, but not all of them, so trust the screen.
+
+An M8U also works this way, but as plain NMEA without fusion status. Use I²C for that one. You paid for the sensors.
 
 ### The 3.5-inch board
 
@@ -198,7 +239,7 @@ Copy [`config/warhog.example.json`](config/warhog.example.json) to the **root of
 | Setting | Meaning |
 | --- | --- |
 | `country` | Two-letter operating country. Default `PL`. **Set it.** |
-| `gps_transport` | `ddc` (default, I²C at `0x42`) or `uart` (RX GPIO12, TX GPIO11). |
+| `gps_transport` | `ddc` (default, I²C at `0x42`) or `uart` (RX GPIO12, 2.8 only). See [Wiring a UART GPS](#wiring-a-uart-gps). |
 | `gps_baud` | UART receive speed: 9600 (default), 19200, 38400, 57600 or 115200. |
 | `wifi_networks`, `active_wifi` | Up to five `{ssid, password, hidden}` profiles, and the zero-based index used for time sync and uploads. An empty password means open Wi-Fi. |
 | `wigle_api_name`, `wigle_api_token` | Your WiGLE **API** credentials from the account page. |
@@ -252,6 +293,8 @@ Power on and the survey starts. It hops every permitted 2.4 and 5 GHz channel fo
 | `GNSS` | Satellites only. |
 | `NMEA` | There's a position, but the fallback message doesn't say how it was made. |
 | `NO GEOTAG` | Reported accuracy is worse than 100 m. The fix stays on screen, and the pig refuses to stamp it on evidence. He has standards. Some. |
+
+With a [UART GPS](#wiring-a-uart-gps) and no fix, the box says why: `NO GPS DATA`, `GPS UNREADABLE` or `NO FIX / n SEEN`.
 
 The line under the fix shows the receiver's fusion or calibration state. `IMU CALIBRATED` is the one you want. Calibration takes a drive. See [The Tunnel](#scenario-7-the-tunnel).
 
@@ -626,6 +669,7 @@ You logged roughly twenty-five thousand new networks. You have commuted, holiday
 | `CHECKING SAVED CSV FILES` | Re-checking old exports after power-up, one per scan. | Wait. Survey carries on. |
 | `REVIEW` count on AAR LOG | An upload's outcome is uncertain. | Compare those files against your WiGLE upload history. The pig won't guess. Don't make him. |
 | `NO GEOTAG` | Fix accuracy worse than 100 m. | Nothing. It's protecting the evidence. Get some sky. |
+| `NO GPS DATA` / `GPS UNREADABLE` | A UART GPS is silent or garbled. | Follow the table in [Wiring a UART GPS](#wiring-a-uart-gps). |
 | `V HELD` / `NO SAMPLE` | A battery reading failed. Last good value held for 30 s, then cleared. | Usually transient. If it sticks, check the cell's plug. |
 | `CLOCK UNSAVED` | His care clock didn't save. | He tries again on the next active minute or when you leave his window. |
 | `RESTART TO RECOVER CARE RECORD` | The care record couldn't be read. | Restart, then check his meters and tin before repeating an action. |
