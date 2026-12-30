@@ -55,6 +55,7 @@ The [desktop preview](MANUAL.md#draw-every-screen-on-a-pc) runs without a board.
 | SparkFun **GPS Dead Reckoning Breakout NEO-M8U** (GPS-16329) | Knows where you are, and keeps guessing confidently in tunnels. | [SparkFun](https://www.sparkfun.com/products/16329) · [hookup guide](https://learn.sparkfun.com/tutorials/sparkfun-gps-dead-reckoning-neo-m8u-hookup-guide) |
 | GPS antenna + U.FL to SMA pigtail | The M8U needs an external antenna. It is not optional. Neither is gravity. | [antenna](https://www.sparkfun.com/products/177) · [pigtail](https://www.sparkfun.com/products/9145) |
 | Qwiic cable, 100 mm | GPS to the board's I²C socket. **Check the pin order against both silkscreens.** The colours are a suggestion. | [SparkFun](https://www.sparkfun.com/products/17259) |
+| *or* **ATGM336H** GPS module with antenna | The cheap way to know where you are, on the 2.8 only. Replaces the M8U, its antenna and the Qwiic cable. Goes to the UART socket and has no opinions about tunnels. | [Wiring guide](MANUAL.md#wiring-a-uart-gps) |
 | microSD, FAT32, up to 64 GB | Where the journal, the CSVs and the receipts live. | The drawer. You already own nine. |
 | 3.7 V single-cell LiPo, MX1.25 plug | Optional if it came in the kit. Check polarity before you plug it in, not after. | Anywhere, carefully |
 | An analog 5.8 GHz FPV quad | Optional. Something for FPV VIDEO to look at. A whoop such as the [BetaFPV Air65](https://betafpv.com/products/air65-brushless-whoop-quadcopter) works. | Your local hobby shop's bad-decisions aisle |
@@ -64,7 +65,7 @@ Total damage: roughly one nice dinner for two. Wiring, cases and the rest are in
 
 ## --[ 0x03 ]-- Sixty-second quickstart
 
-1. **Wire the GPS** to the board's I²C socket: 3V3, GND, SDA, SCL, matched by label, not by colour. Screw on the antenna.
+1. **Wire the GPS** to the board's I²C socket: 3V3, GND, SDA, SCL, matched by label, not by colour. Screw on the antenna. Got an ATGM336H or another UART GPS? It uses the *other* socket and needs two lines in `warhog.json`: [wire it like this](MANUAL.md#wiring-a-uart-gps).
 2. **Format a microSD as FAT32** and put it in *before* power-on. The slot is not hot-swap. Neither is the pig.
 3. **Build and flash** with [ESP-IDF v5.5.5](https://github.com/espressif/esp-idf/releases/tag/v5.5.5):
 
